@@ -12,8 +12,11 @@
  * apenas volta ao comportamento anterior (mais lento, nao parado).
  *
  * Endpoints:
- *   GET /health  -> config + ultimo run (diagnostico)
- *   GET /tick    -> dispara agora (teste manual)
+ *   GET /health          -> config (publico, sem chamar o GitHub)
+ *   GET /health?key=K    -> config + ultimo run (diagnostico)
+ *   GET /tick?key=K      -> dispara agora (teste manual)
+ *
+ * A chave sai do secret TICK_KEY. Sem TICK_KEY, /tick fica desligado.
  */
 
 const API = "https://api.github.com";
@@ -25,19 +28,25 @@ export default {
   },
 
   async fetch(request, env) {
-    const { pathname } = new URL(request.url);
+    const url = new URL(request.url);
 
-    if (pathname === "/health") {
-      const body = await health(env);
-      return json(body, body.ok ? 200 : 502);
+    if (url.pathname === "/health") {
+      const body = await health(env, url);
+      return json(body, 200);
     }
 
-    if (pathname === "/tick") {
+    if (url.pathname === "/tick") {
+      if (!env.TICK_KEY) {
+        return json({ ok: false, error: "TICK_KEY nao configurada" }, 503);
+      }
+      if (!authorized(env, url)) {
+        return json({ ok: false, error: "chave invalida" }, 401);
+      }
       const body = await tick(env, "http");
       return json(body, body.ok ? 200 : 502);
     }
 
-    return text("football-bot-cron: GET /health ou GET /tick\n");
+    return text("football-bot-cron: GET /health ou GET /tick?key=...\n");
   },
 };
 
@@ -48,6 +57,12 @@ function config(env) {
     ref: env.WORKFLOW_REF || "main",
     min_interval_s: Number(env.MIN_INTERVAL_SECONDS || 180),
   };
+}
+
+function authorized(env, url) {
+  if (!env.TICK_KEY) return false;
+  const given = url.searchParams.get("key") || "";
+  return given.length > 0 && given === env.TICK_KEY;
 }
 
 function headers(env) {
@@ -92,7 +107,7 @@ async function tick(env, source) {
   try {
     last = await lastRun(env, cfg);
   } catch (err) {
-    // Nao bloqueia: se a consulta falhar, o dispatch abaixo dirá o motivo real.
+    // Nao bloqueia: se a consulta falhar, o dispatch abaixo dira o motivo real.
     console.error("consulta do ultimo run falhou:", String(err));
   }
 
@@ -134,16 +149,25 @@ async function tick(env, source) {
   return { ok: true, dispatched: true, source, repo: cfg.repo };
 }
 
-async function health(env) {
+async function health(env, url) {
   const cfg = config(env);
+  const base = {
+    ok: true,
+    ...cfg,
+    pat_present: Boolean(env.GITHUB_PAT),
+    tick_enabled: Boolean(env.TICK_KEY),
+  };
+
+  // Sem chave, devolve apenas config: nao gasta o rate limit do token.
+  if (!authorized(env, url)) return base;
   if (!env.GITHUB_PAT) {
-    return { ok: false, error: "GITHUB_PAT ausente", ...cfg };
+    return { ...base, ok: false, error: "GITHUB_PAT ausente" };
   }
+
   try {
-    const last = await lastRun(env, cfg);
-    return { ok: true, ...cfg, last_run: last };
+    return { ...base, last_run: await lastRun(env, cfg) };
   } catch (err) {
-    return { ok: false, error: String(err), ...cfg };
+    return { ...base, ok: false, error: String(err) };
   }
 }
 

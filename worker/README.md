@@ -18,20 +18,25 @@ comportamento antigo (mais lento), nao para.
 ```powershell
 cd "D:\VS Code Projects\football-bot\worker"
 npx --yes wrangler deploy
-npx --yes wrangler secret put GITHUB_PAT
+npx --yes wrangler secret put GITHUB_PAT   # fine-grained, so football-bot,
+                                           # permissao Actions: Read and write
+npx --yes wrangler secret put TICK_KEY     # chave do /tick e do /health completo
 ```
 
-`GITHUB_PAT` e um token fine-grained restrito ao repo `football-bot`, com a
-permissao **Actions: Read and write**. Nada mais.
+`TICK_KEY` pode ser qualquer string longa (ex.: saida de `openssl rand -hex 24`).
+Sem ela, `/tick` fica desligado e `/health` devolve so a config.
 
 ## Verificar
 
 ```powershell
-# diagnostico: config + ultimo run
+# config apenas (publico, nao gasta o token)
 curl.exe https://football-bot-cron.joelfetzner.workers.dev/health
 
+# config + ultimo run
+curl.exe "https://football-bot-cron.joelfetzner.workers.dev/health?key=SUA_CHAVE"
+
 # dispara na hora (nao espera o cron)
-curl.exe https://football-bot-cron.joelfetzner.workers.dev/tick
+curl.exe "https://football-bot-cron.joelfetzner.workers.dev/tick?key=SUA_CHAVE"
 ```
 
 Depois, no repo:
