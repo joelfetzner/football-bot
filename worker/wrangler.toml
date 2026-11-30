@@ -1,0 +1,20 @@
+name = "football-bot-cron"
+main = "src/index.js"
+compatibility_date = "2026-11-30"
+
+# Dispara o check.yml do GitHub a cada 5 minutos. O agendador do proprio
+# GitHub entrega apenas ~26 dos 288 eventos diarios (throttle observado a
+# 29-30/11/2026), o que atrasou a entrega em 41 min no Corinthians x Gremio.
+# O cron do GitHub continua ativo como rede de seguranca.
+
+[vars]
+GITHUB_REPO = "joelfetzner/football-bot"
+WORKFLOW_FILE = "check.yml"
+WORKFLOW_REF = "main"
+# Nao dispara se o ultimo run comecou ha menos de N segundos.
+# 180s < 300s do cron, para nao perder um ciclo por causa de um run do
+# GitHub que tenha caido no meio.
+MIN_INTERVAL_SECONDS = "180"
+
+[triggers]
+crons = ["*/5 * * * *"]

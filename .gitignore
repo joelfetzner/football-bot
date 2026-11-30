@@ -6,3 +6,6 @@ __pycache__/
 
 # ids reais de destino
 config/chats.yaml
+
+# estado local do wrangler (conta Cloudflare, nao versionar)
+worker/.wrangler/
