@@ -1,5 +1,8 @@
 # football-bot - Fases 0 a 5
 
+> Base operacional comum (datas de tokens, modelos de segredo, playbooks):
+> `D:\VS Code Projects\_base`.
+
 Bot de Telegram (fase seguinte) para publicar resultados de **Grêmio** e
 **Corinthians**, uma mensagem por jogo assim que termina.
 
