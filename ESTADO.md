@@ -218,8 +218,8 @@ requirements.txt        PyYAML>=6.0 (só config)
   HTTP mostram código/URL, nunca cabeçalhos.
 - **Base operacional comum.** Datas de vencimento, modelos de item do
   Bitwarden, índice de projetos e playbooks ficam em
-  `D:\VS Code Projects\_base` (git local, sem remoto). Antes de criar ou
-  renovar qualquer token, registar em `_base/DATAS.md`.
+  `D:\VS Code Projects\_base` (privado: `joelfetzner/_base`). Antes de criar
+  ou renovar qualquer token, registar em `_base/DATAS.md` e fazer push.
 - **Free tier football-data.org.** 13 competições
   (`BSA, ELC, PL, CL, EC, FL1, BL1, SA, DED, PPL, CLI, PD, WC`), 10 pedidos/min.
   A pesquisa global `/v4/teams?name=` é instável neste plano: resolver equipas
