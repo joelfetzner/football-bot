@@ -1,2 +1,4 @@
-# So necessario para ler/escrever config/*.yaml; o discover.py funciona sem isto
-PyYAML>=6.0
+# Unica dependencia externa do projeto. Os workflows instalam com:
+#   python -m pip install -r requirements.txt
+# Localmente e opcional: sem PyYAML, app.py usa os IDs fixos de fallback.
+PyYAML>=6.0,<7.0

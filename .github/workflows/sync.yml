@@ -1,8 +1,10 @@
 name: sync
 
-# Uma sincronizacao diaria (06:13 UTC = 03:13 no Brasil) para manter o banco
-# atualizado mesmo sem jogos na janela do check. 0+7 dias cabe num unico
-# pedido (limite do free tier: 10 dias por pedido).
+# Uma sincronizacao diaria (05:13 UTC) para manter o banco atualizado mesmo
+# sem jogos na janela do check. 3 dias para tras + 7 para a frente = 10 dias,
+# o maximo por pedido no free tier. Os 3 dias para tras sao rede de seguranca:
+# um jogo que nao foi reportado como FINISHED no proprio dia (API instavel,
+# adiamento) volta a ser buscado nas duas noites seguintes.
 on:
   schedule:
     - cron: "13 5 * * *"
@@ -25,6 +27,9 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
+
+      - name: Instalar dependencias
+        run: python -m pip install --quiet -r requirements.txt
 
       - name: Gerar config/chats.yaml a partir dos secrets
         env:
@@ -49,10 +54,10 @@ jobs:
             fi
           } > config/chats.yaml
 
-      - name: Sync (0 dias para tras, 7 para a frente)
+      - name: Sync (3 dias para tras, 7 para a frente)
         env:
           FOOTBALL_DATA_TOKEN: ${{ secrets.FOOTBALL_DATA_TOKEN }}
-        run: python app.py sync --days-back 0 --days-forward 7
+        run: python app.py sync --days-back 3 --days-forward 7
 
       # Rede de seguranca: entrega qualquer jogo que tenha ficado pendente
       # (run do check falhou, cron atrasou, jogo terminou fora do gate).

@@ -176,8 +176,9 @@ O agendamento vive em `.github/workflows/` (repo publico = Actions gratis):
 
 | workflow | quando | o que faz |
 | --- | --- | --- |
-| `check.yml` | cron `*/5 * * * *` (UTC) + manual | gate local, sync de 3 dias e entrega |
-| `sync.yml` | cron `13 5 * * *` + manual | `sync --days-back 0 --days-forward 7` |
+| `check.yml` | cron `*/5 * * * *` (UTC) + manual | gate local, sync de 3 dias, entrega e retry de entrega |
+| `sync.yml` | cron `13 5 * * *` + manual | `sync --days-back 3 --days-forward 7` e entrega pendências |
+| `keepalive.yml` | cron `0 3 1 * *` (mensal) | commit de uma data: impede o GitHub de desativar os agendamentos após 60 dias sem atividade |
 | `test-send.yml` | manual | `deliver` de teste (`canal`, `privado` ou `all`) |
 
 Passo a passo, botao a botao:

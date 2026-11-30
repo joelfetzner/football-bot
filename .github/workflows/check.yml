@@ -28,6 +28,9 @@ jobs:
         with:
           python-version: "3.12"
 
+      - name: Instalar dependencias
+        run: python -m pip install --quiet -r requirements.txt
+
       - name: Gerar config/chats.yaml a partir dos secrets
         env:
           TELEGRAM_CHAT_CANAL: ${{ secrets.TELEGRAM_CHAT_CANAL }}
@@ -56,6 +59,13 @@ jobs:
           FOOTBALL_DATA_TOKEN: ${{ secrets.FOOTBALL_DATA_TOKEN }}
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
         run: python app.py check
+
+      # Retry de entrega. Se o Telegram falhou num run anterior, tenta agora
+      # em vez de esperar o sync diario. Sem fila, nao faz chamada de rede.
+      - name: Entregar pendencias
+        env:
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+        run: python app.py deliver --limit 10
 
       - name: Commit data/football.db apenas se mudou
         run: |

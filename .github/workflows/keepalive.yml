@@ -1,0 +1,44 @@
+name: keepalive
+
+# O GitHub desativa workflows agendados de um repo publico apos 60 dias sem
+# atividade. No recesso (jan-abr) nao ha jogo de BSA/CLI, o banco nao muda e
+# nenhum outro workflow commita -- o cron morreria em silencio por volta de
+# fevereiro. Este workflow faz um commit mensal, inofensivo, para manter os
+# agendamentos vivos.
+#
+# Sem custo: repo publico, 12 runs/ano, 1 minuto cada.
+
+on:
+  schedule:
+    - cron: "0 3 1 * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: football-state
+  cancel-in-progress: false
+
+jobs:
+  keepalive:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Registar data
+        run: date -u +"%Y-%m-%dT%H:%M:%SZ" > .github/keepalive.txt
+
+      - name: Commit
+        run: |
+          if git diff --quiet -- .github/keepalive.txt; then
+            echo "sem alteracoes"
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add .github/keepalive.txt
+          git commit -m "chore: keepalive $(date -u +%Y-%m)"
+          git pull --rebase --autostash
+          git push

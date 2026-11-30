@@ -43,8 +43,8 @@ Fase 5  app.py check + .github/workflows -> Actions (gate local + cron 5 min)
 - Gravar `config/teams.yaml` no formato usado pela Fase 1.
 - Nunca falhar com traceback por rede/HTTP/parse; nunca expor chaves.
 - Sem emoji na consola (`[ok]`, `[erro]`, `[aviso]`); tudo UTF-8.
-- Rede apenas via stdlib (`urllib.request` + `json`); `PyYAML` opcional e
-  importado só dentro da função de configuração.
+- Rede apenas via stdlib (`urllib.request` + `json`); `PyYAML` é a única
+  dependência externa, importada só dentro da função de configuração.
 - Testes pytest sem rede.
 
 ## 3. Decisões
@@ -74,7 +74,8 @@ Fase 5  app.py check + .github/workflows -> Actions (gate local + cron 5 min)
 - **Cobertura faz merge por secção.** Reescreve o ficheiro mas preserva secções
   de fornecedores que não correram nesta execução.
 - **Sem dependências de runtime.** `--write-config` escreve YAML à mão; só a
-  leitura de `teams.yaml` usa PyYAML (com aviso se faltar).
+  leitura de `teams.yaml` usa PyYAML (instalado no CI por `requirements.txt`;
+  localmente, se faltar, há aviso e fallback para os IDs fixos).
 - **Códigos de saída.** `0` sucesso (mesmo com falhas parciais), `1` todos os
   fornecedores falharam, `2` nenhuma chave disponível.
 - **Uma mensagem por jogo, logo que termina (Fase 1+2).** Nada de resumo
@@ -122,7 +123,7 @@ Fase 5  app.py check + .github/workflows -> Actions (gate local + cron 5 min)
 - **Código de saída do `deliver`.** `1` só quando houve falha e nenhuma entrega;
   caso contrário `0` (falha parcial continua a ser execução útil).
 
-## 4. Estado atual (2026-11-27)
+## 4. Estado atual (2026-11-30)
 
 - Fase 0 **executada com o token real** (football-data.org free) em 2026-11-26.
 - `Gremio` -> **1767** (Grêmio FBPA, roster `BSA`).
@@ -147,10 +148,16 @@ Fase 5  app.py check + .github/workflows -> Actions (gate local + cron 5 min)
 - **Fase 5 executada a 2026-11-27.** Repositório público
   `github.com/joelfetzner/football-bot`, branch `main`, tag `v0.5.0`.
   Actions gratuitas e ilimitadas (repo público); budgets do GitHub em $0.
-  - `sync.yml` (05:13 UTC): calendário de hoje..+7 dias, 1 pedido, e entrega
-    pendências ao fim (rede de segurança se um `check` falhar).
-  - `check.yml` (`*/5 * * * *`): gate local, rede só se houver jogo.
+  - `sync.yml` (05:13 UTC): 3 dias atrás..+7 dias (10 dias, o máximo por
+    pedido no free tier) e entrega pendências ao fim. Os 3 dias para trás
+    recuperam um jogo que a API não reportou como `FINISHED` no próprio dia.
+  - `check.yml` (`*/5 * * * *`): gate local, rede só se houver jogo; entrega e
+    repete entrega falhada ao fim (`deliver --limit 10`).
+  - `keepalive.yml` (mensal, dia 1): commit inofensivo para o GitHub não
+    desativar os agendamentos após 60 dias sem atividade no recesso.
   - `test-send.yml` (manual): `only`, `limit`, `dry_run`; não commita o banco.
+  - `requirements.txt`: instala PyYAML no CI (antes o `teams.yaml` era ignorado
+    em silêncio e o código caía nos IDs fixos).
   - `data/football.db` só é commitado quando muda (mtime/SHA verificados).
 - **Entregas reais feitas:** 3 jogos no canal (rondas 35 e 36) e 1 no privado.
   O canal foi limpo e reenviado a 27/11 depois de adicionar subscritores.
@@ -168,20 +175,17 @@ Fase 5  app.py check + .github/workflows -> Actions (gate local + cron 5 min)
 
 ## 6. Próximo passo
 
-1. **29/11 21:30 UTC — Corinthians x Gremio (ronda 37). ENTREGUE.**
-   Resultado 3-1; canal e privado às **00:26:42 UTC** (`message_id=11`),
-   commit `ddc124e`. O gate abriu 23:45 e o run só apareceu 00:26:
-   **41 min de atraso do agendador do GitHub** (26 runs em 24h, de 288
-   agendados). Causa e correção na secção 11.
-2. **Agendador corrigido em 30/11.** Worker `football-bot-cron` dispara
-   `check.yml` a cada 5 min. Primeiro dispatch às 08:40 UTC (run
-   `46383714145`, `[ok] check: nada na janela`).
-3. Se não chegar nada: ver runbook na secção 10.
-4. **Futuro (não iniciado):** competições europeias. `PL`, `PD`, `SA`, `BL1`,
-   `FL1`, `CL`, `ELC`, `PPL` estão no free tier e cabem no mesmo pedido
-   (`?competitions=BSA,CLI,PL,...`). Requer margem por código (`CL` = 165 min)
-   e cron 24h (`*/5 * * * *`), que num repo público custa $0. Com 8 competições,
-   avaliar digest diário em vez de mensagem por jogo.
+**O projeto está fechado.** Sem pendência de código, deploy ou verificação.
+A única tarefa que sobra é ocasional: **adicionar um time** (secção 12).
+
+- Última entrega real: Corinthians 3-1 Gremio em 29/11, 00:26 UTC (41 min de
+  atraso do `schedule` do GitHub). O Worker da secção 11 eliminou essa classe
+  de atraso.
+- O `keepalive.yml` mantém o cron vivo durante o recesso.
+- Se um dia não chegar mensagem: runbook da secção 10.
+
+**Europeu (opcional, não iniciado):** `PL`, `PD`, `SA`, `BL1`, `FL1`, `CL`,
+`ELC`, `PPL` estão no free tier. Os passos extra estão na secção 12.
 
 ## 7. Arquivos relevantes
 
@@ -211,7 +215,8 @@ requirements.txt        PyYAML>=6.0 (só config)
   para UTF-8 com `errors="replace"` no arranque.
 - **Python 3.14.5**, invocado como `python`.
 - **Rede só com a stdlib.** Nada de `requests`; `urllib.request` + `json`.
-  PyYAML é a única dependência externa e é opcional.
+  PyYAML é a única dependência externa: o CI instala via `requirements.txt`
+  (desde 30/11) e localmente é opcional.
 - **Projeto vizinho `jobradar`**: referência de estilo/handover, somente
   leitura — não alterar.
 - **Segredos.** Chaves só em `.env` (ignorado pelo git) ou no ambiente; erros
@@ -328,10 +333,9 @@ requirements.txt        PyYAML>=6.0 (só config)
   diarios, com gaps de ate 89 min. O Worker da seccao 11 cobre isso; o atraso
   residual e o tempo de fila do runner. A entrega e "apos o apito", nao "ao vivo".
 - Mensagem por jogo nao tem botao: o canal e somente leitura.
-- **Workflow agendado desliga sozinho apos 60 dias sem atividade no repo
-  publico.** No recesso (jan-abr) nao ha jogo de BSA/CLI e o `sync` nao
-  commita nada, entao o cron pode ser desativado sem aviso. Reativar em
-  GitHub > Actions, ou criar um commit mensal de keepalive.
+- **Workflow agendado desliga apos 60 dias sem atividade** (repo publico).
+  Resolvido pelo `keepalive.yml`, que commita uma data no dia 1 de cada mes.
+  Se ele falhar dois meses seguidos, reativar em GitHub > Actions.
 - **Fornecedor unico** (football-data.org). Se a API mudar de plano ou o token
   expirar, o canal fica mudo. `api-football` esta previsto no codigo, mas sem
   chave (`APIFOOTBALL_KEY` ausente).
@@ -396,3 +400,64 @@ npx wrangler delete        # na pasta worker/
 O PAT do Worker expira a **30/11/2027**. Lembrete na lista de datas do
 `jobradar/ESTADO.md` (25/11/2027). Se expirar, o Worker recebe 401 e para de
 disparar; o cron do GitHub continua a entregar, mais devagar.
+## 12. Como adicionar um time
+
+O bot entrega qualquer clube cujo `fdorg_id` esteja em `config/teams.yaml`.
+Nada mais e especifico por time: dedupe, gate, entrega e workflows sao
+genericos por `fixture_id`.
+
+### Time que ja joga BSA ou CLI (2 minutos)
+
+1. Descobrir o ID pelo roster da competicao (a pesquisa global
+   `/v4/teams?name=` e instavel no free tier):
+
+   ```
+   python discover.py --provider fdorg --team "Palmeiras" --fdorg-competition BSA
+   ```
+
+   A saida mostra o `fdorg_id`. **Nao** use `--write-config` aqui: ele regrava
+   o ficheiro inteiro e pode perder os times que ja existem.
+
+2. Acrescentar ao `config/teams.yaml` (mesmo formato):
+
+   ```yaml
+   teams:
+     - key: gremio
+       display: Gremio
+       fdorg_id: 1767
+       apifootball_id: null
+     - key: palmeiras
+       display: Palmeiras
+       fdorg_id: 1783
+       apifootball_id: null
+   ```
+
+3. Commit e push. Desde 30/11 o CI instala PyYAML e le o ficheiro; antes ele
+   era ignorado em silencio e o codigo usava os IDs fixos.
+
+4. Conferir:
+
+   ```
+   python app.py sync --days-back 3 --days-forward 7
+   python app.py due
+   ```
+
+   O `sync` deve trazer jogos do clube; o `due` lista os finalizados por
+   entregar. A entrega real acontece no proximo `check`.
+
+### Time de competicao que ainda nao esta no bot (Europa)
+
+Alem dos 3 passos acima:
+
+- `app.py` (`COMPETITIONS`, linha ~71): incluir o codigo (`PL`, `PD`, `SA`,
+  `BL1`, `FL1`, `CL`, `ELC`, `PPL`).
+- `render.py` (`COMPETITION_NAMES`, linha ~35): nome legivel da competicao.
+- `app.py` (`DEFAULT_MARGINS`, linha ~78): margem do jogo. Sem entrada, o
+  codigo cai em 165 min e a Premier League atrasa ~45 min.
+- `discover.py --fdorg-competition <CODIGO>` para resolver o ID no roster.
+
+### O que conferir depois de adicionar
+
+- `python -m pytest tests -q` continua verde (112 testes).
+- Um `sync` real traz o clube: `[ok] sync: N jogos`.
+- `python app.py deliver --dry-run` mostra o texto como vai sair.
