@@ -136,11 +136,12 @@ Fase 5  app.py check + .github/workflows -> Actions (gate local + cron 5 min)
   `python app.py sync --days-back 10 --days-forward 7` ->
   `[ok] sync: 4 jogos (3 finalizados, 1 agendados)`; segunda execução manteve
   4 linhas (sem duplicados).
-- `data/football.db` contém a ronda 35 (Corinthians 4-0 Botafogo,
-  Gremio 0-0 Bahia), a ronda 36 (Santos 0-2 Gremio) e o
-  **Corinthians x Gremio de 29/11 21:30 UTC (ronda 37, status TIMED)**.
-- `python app.py due --limit 5` -> `[ok] 3 mensagens devidas` (modo dry-run,
-  tabela `sent` continua vazia).
+- `data/football.db` contém 4 jogos finalizados: ronda 35 (Corinthians 4-0
+  Botafogo, Gremio 0-0 Bahia), ronda 36 (Santos 0-2 Gremio) e ronda 37
+  (Corinthians 3-1 Gremio, entregue a 30/11 00:26 UTC). A ronda 38
+  (Gremio x Mirassol, Remo x Corinthians) está `TIMED`.
+- `python app.py due` já não devolve nada: as 4 rondas finalizadas foram
+  entregues (`sent` tem 4 linhas por chat).
 - **Fase 4 executada a 2026-11-27.** Bot `@fut_results_bot`; destinos em
   `config/chats.yaml` (gitignored): canal do Telegram + conversa privada.
   Em CI o ficheiro é gerado a partir dos secrets `TELEGRAM_CHAT_CANAL` e
@@ -159,9 +160,9 @@ Fase 5  app.py check + .github/workflows -> Actions (gate local + cron 5 min)
   - `requirements.txt`: instala PyYAML no CI (antes o `teams.yaml` era ignorado
     em silêncio e o código caía nos IDs fixos).
   - `data/football.db` só é commitado quando muda (mtime/SHA verificados).
-- **Entregas reais feitas:** 3 jogos no canal (rondas 35 e 36) e 1 no privado.
-  O canal foi limpo e reenviado a 27/11 depois de adicionar subscritores.
-- `python app.py check` -> `[ok] check: nada na janela (1 jogos futuros no
+- **Entregas reais feitas:** 4 jogos no canal e 4 no privado (rondas 35, 36 e
+  37). O canal foi limpo e reenviado a 27/11, depois de adicionar subscritores.
+- `python app.py check` -> `[ok] check: nada na janela (2 jogos futuros no
   banco)`, exit 0, sem rede e sem tocar no banco.
 - `python -m pytest tests -q` -> **112 passed**, zero rede.
 - `git status` limpo; sem pendências locais.
