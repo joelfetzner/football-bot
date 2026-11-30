@@ -452,9 +452,12 @@ Alem dos 3 passos acima:
 
 - `app.py` (`COMPETITIONS`, linha ~71): incluir o codigo (`PL`, `PD`, `SA`,
   `BL1`, `FL1`, `CL`, `ELC`, `PPL`).
-- `render.py` (`COMPETITION_NAMES`, linha ~35): nome legivel da competicao.
+- `render.py` (`COMPETITION_LABELS`, linha ~35): nome legivel da competicao.
+  Opcional: sem entrada, a mensagem usa o nome que a API devolve
+  (ex.: "Premier League"), nunca o codigo cru.
 - `app.py` (`DEFAULT_MARGINS`, linha ~78): margem do jogo. Sem entrada, o
-  codigo cai em 165 min e a Premier League atrasa ~45 min.
+  codigo cai no **maior** valor da tabela (hoje 165 min), entao a Premier
+  League atrasa ~45 min. Nao entrega errado, so mais tarde.
 - `discover.py --fdorg-competition <CODIGO>` para resolver o ID no roster.
 
 ### O que conferir depois de adicionar
