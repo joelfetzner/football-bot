@@ -1,4 +1,4 @@
-# football-bot - Fases 0 a 5
+# football-bot - Fases 0 a 6
 
 > Base operacional comum (datas de tokens, modelos de segredo, playbooks):
 > `D:\VS Code Projects\_base`.
@@ -14,6 +14,12 @@ Bot de Telegram (fase seguinte) para publicar resultados de **Grêmio** e
 - **Fase 4** (`telegram.py` + `app.py deliver`): envia cada jogo devido aos
   destinos de `config/chats.yaml` pela Bot API e grava `sent` (com
   `message_id`) **so depois** de um envio com sucesso.
+- **Fase 5** (`.github/workflows/`): gate local no GitHub Actions, banco
+  commitado apenas quando muda e `keepalive` mensal contra a desativacao dos
+  agendamentos apos 60 dias.
+- **Fase 6** (`worker/`): Worker Cloudflare dispara o `check` a cada 5 min.
+  O `schedule` do GitHub descarta a maior parte dos eventos de um cron
+  frequente; o `workflow_dispatch` nao. Ver `ESTADO.md` seccao 11.
 
 ## Chaves
 
@@ -164,7 +170,8 @@ que nao correram) e termina num checklist manual.
 - A pesquisa global de equipas (`/v4/teams?name=`) e instavel no free tier; a
   resolucao usa rosters de competicoes.
 - Limite de **10 pedidos/minuto**; `discover.py` espaca chamadas em 6.5 s.
-  `app.py sync` gasta 1 pedido por bloco de 10 dias (2 na janela default).
+  `app.py sync` gasta 1 pedido por bloco de 10 dias (1 na janela default de
+  3+7 dias).
 - api-football: 100/dia chega para descoberta, nao para polling continuo.
 - `--days` filtra so a lista devolvida (`status=FINISHED` / `last=N`).
 - Nomes de competicao diferem entre fornecedores: a Fase 1 precisa de aliases.

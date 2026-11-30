@@ -6,6 +6,24 @@
 
 ---
 
+## 0. Como retomar
+
+```powershell
+cd D:\VS Code Projects\football-bot
+git fetch origin; git reset --hard origin/main
+python -m pytest tests -q                    # 112 verdes, sem rede
+python app.py check                          # gate local; sem rede se nada na janela
+gh run list --workflow=check.yml --limit 10  # runs a cada ~5 min (workflow_dispatch)
+curl.exe https://football-bot-cron.joelfetzner.workers.dev/health
+```
+
+- **Tags:** `v0.6.0` (fechamento de 30/11), `pre-worker-2026-11-30` (antes do
+  agendador), `v0.5.0`.
+- **Estado:** `data/football.db` versionado; `config/chats.yaml` só local e nos
+  secrets do CI.
+- **Falhou algo?** Secção 10 (runbook) e secção 11 (agendador).
+- **Tarefa que sobra:** adicionar um time — secção 12.
+
 ## 1. Objetivo
 
 **football-bot** — publicar no Telegram os resultados de **Grêmio** e
@@ -21,7 +39,9 @@ aos destinos de `config/chats.yaml` pela Bot API, gravando `sent` só depois de
 um envio com sucesso. A **Fase 5** (feita em 2026-11-27) põe o ciclo a correr
 no GitHub Actions: um gate local sem rede decide quando chamar a API, o cron
 corre de 5 em 5 minutos 24 horas por dia e o `data/football.db` só é
-commitado quando muda.
+commitado quando muda. A **Fase 6** (30/11) acrescenta o agendador: um Worker
+Cloudflare chama o `check` a cada 5 minutos, um `keepalive` mensal impede o
+GitHub de desligar o cron no recesso e o CI passa a ler o `teams.yaml`.
 
 ```
 Fase 0  discover.py -> IDs + docs/coverage.md + config/teams.yaml
@@ -166,6 +186,8 @@ Fase 5  app.py check + .github/workflows -> Actions (gate local + cron 5 min)
   banco)`, exit 0, sem rede e sem tocar no banco.
 - `python -m pytest tests -q` -> **112 passed**, zero rede.
 - `git status` limpo; sem pendências locais.
+- Tag **`v0.6.0`** (30/11) marca este fechamento; `pre-worker-2026-11-30` é o
+  ponto de retorno anterior ao agendador.
 
 ## 5. Bloqueios
 
@@ -200,6 +222,9 @@ config/teams.yaml       key, display, fdorg_id, apifootball_id
 config/chats.yaml       destinos reais (gitignored)
 config/chats.example.yaml  modelo público de chats.yaml
 .env.example            nomes das chaves + onde obter + limites
+worker/                 agendador Cloudflare (cron 5 min -> workflow_dispatch)
+requirements.txt        PyYAML (instalado no CI, opcional local)
+.github/workflows/      check, sync, keepalive, test-send
 docs/coverage.md        relatório por fornecedor, roster e checklist manual
 tests/conftest.py       põe a raiz no sys.path
 tests/test_discover.py  46 testes da Fase 0, sem rede
@@ -283,14 +308,14 @@ requirements.txt        PyYAML>=6.0 (só config)
 - `config/chats.yaml` continua gitignored e é **gerado no runner** a partir de
   `TELEGRAM_CHAT_CANAL`/`TELEGRAM_CHAT_PRIVADO`; nunca vai para o repo.
 
-### Próximo passo
+### Próximo passo (registro de 27/11 — concluído)
 
-- 29/11: Corinthians x Grêmio (21:30 UTC). O primeiro `check` com o gate
-  passado (~23:45 UTC) faz o `sync`, vê o jogo `FINISHED` e entrega a primeira
-  mensagem real no `canal`; o `privado` segue a mesma fila.
-- Confirmar no Actions que o commit automático da DB aparece uma única vez por
-  alteração e que os runs "nada na janela" terminam verdes sem commit.
-- Só depois disso considerar `parse_mode`/`content: results_and_scorers`.
+- 29/11: Corinthians x Grêmio — **entregue** a 30/11 00:26 UTC (3-1), canal e
+  privado. Ver secção 11 para os 41 min de atraso e a correção.
+- Commit automático da DB confirmado: aparece uma vez por alteração; runs
+  "nada na janela" terminam verdes sem commit.
+- `parse_mode`/`content: results_and_scorers` continua **não usado**: o canal
+  recebe texto ASCII simples, como decidido na Fase 4.
 
 ## 10. Fecho de 2026-11-27 - operacao, privacidade e exposicao
 
@@ -303,6 +328,9 @@ requirements.txt        PyYAML>=6.0 (só config)
 - Quem esta na fila: `python app.py deliver --dry-run`
 - Reverter codigo: `git revert <sha>` + push. O banco nao volta atras:
   `sent` e append-only de proposito (apagar linha = reenvio futuro).
+- **Banco perdido ou corrompido:** `git checkout HEAD -- data/football.db`
+  restaura a ultima versao commitada. Sem a tabela `sent`, o bot reenvia
+  todos os jogos finalizados que o `sync` trouxer (ate 10 dias).
 
 ### Se uma noite nao chegar mensagem (ordem de investigacao)
 
@@ -347,7 +375,7 @@ requirements.txt        PyYAML>=6.0 (só config)
   `filter-branch` foram removidos; os objetos antigos foram apagados com
   `reflog expire --expire=now --all` + `gc --prune=now`. No remoto existem
   apenas os commits reescritos e a tag `v0.5.0`.
-## 11. Agendador: Worker ootball-bot-cron (2026-11-30)
+## 11. Agendador: Worker `football-bot-cron` (2026-11-30)
 
 ### O problema
 
