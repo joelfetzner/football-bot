@@ -2,7 +2,7 @@
 
 > Documento de transferência. Escrito para sobreviver a uma pausa: se o projeto
 > ficar parado semanas, é por aqui que se recomeça.
-> Última atualização: 2026-11-27.
+> Última atualização: 2026-11-30.
 
 ---
 
@@ -168,12 +168,14 @@ Fase 5  app.py check + .github/workflows -> Actions (gate local + cron 5 min)
 
 ## 6. Próximo passo
 
-1. **29/11 21:30 UTC — Corinthians x Gremio (ronda 37).** Primeira entrega
-   automática real. O gate libera a checagem às 23:45 UTC (apito + 120 min de
-   margem + 15 de folga). Esperado: 1 mensagem no canal e 1 no privado,
-   entre 23:45 e 00:15 UTC.
-2. Verificar no dia seguinte: `gh run list --workflow=check.yml --limit 10` e
-   o log do run das 23:45.
+1. **29/11 21:30 UTC — Corinthians x Gremio (ronda 37). ENTREGUE.**
+   Resultado 3-1; canal e privado às **00:26:42 UTC** (`message_id=11`),
+   commit `ddc124e`. O gate abriu 23:45 e o run só apareceu 00:26:
+   **41 min de atraso do agendador do GitHub** (26 runs em 24h, de 288
+   agendados). Causa e correção na secção 11.
+2. **Agendador corrigido em 30/11.** Worker `football-bot-cron` dispara
+   `check.yml` a cada 5 min. Primeiro dispatch às 08:40 UTC (run
+   `46383714145`, `[ok] check: nada na janela`).
 3. Se não chegar nada: ver runbook na secção 10.
 4. **Futuro (não iniciado):** competições europeias. `PL`, `PD`, `SA`, `BL1`,
    `FL1`, `CL`, `ELC`, `PPL` estão no free tier e cabem no mesmo pedido
@@ -294,7 +296,9 @@ requirements.txt        PyYAML>=6.0 (só config)
 
 ### Se uma noite nao chegar mensagem (ordem de investigacao)
 
-1. O cron rodou? `gh run list --workflow=check.yml` (roda 24h, de 5 em 5 minutos).
+1. O cron rodou? `gh run list --workflow=check.yml --limit 10`. Devem aparecer
+   runs `workflow_dispatch` (Worker) a cada ~5 min; os `schedule` do GitHub são
+   esporádicos. Se só houver `schedule` espaçados, o Worker parou — secção 11.
 2. O log diz `nada na janela` (gate ainda nao liberou) ou erro de API?
 3. O jogo esta `FINISHED` no banco? `python app.py due` local.
 4. Jogo adiado nao gera erro: fica fora do gate e entra quando for jogado.
@@ -316,8 +320,9 @@ requirements.txt        PyYAML>=6.0 (só config)
 
 - Free tier football-data.org: 13 competicoes, 10 pedidos/min, janela maxima
   de 10 dias por pedido. Sem Copa do Brasil nem estaduais.
-- Cron do GitHub atrasa 5-15 min sob carga; a entrega e "apos o apito", nao
-  "ao vivo".
+- Cron do GitHub e "melhor esforco": em 29-30/11 entregou 26 de 288 eventos
+  diarios, com gaps de ate 89 min. O Worker da seccao 11 cobre isso; o atraso
+  residual e o tempo de fila do runner. A entrega e "apos o apito", nao "ao vivo".
 - Mensagem por jogo nao tem botao: o canal e somente leitura.
 - **Workflow agendado desliga sozinho apos 60 dias sem atividade no repo
   publico.** No recesso (jan-abr) nao ha jogo de BSA/CLI e o `sync` nao
@@ -333,3 +338,57 @@ requirements.txt        PyYAML>=6.0 (só config)
   `filter-branch` foram removidos; os objetos antigos foram apagados com
   `reflog expire --expire=now --all` + `gc --prune=now`. No remoto existem
   apenas os commits reescritos e a tag `v0.5.0`.
+## 11. Agendador: Worker ootball-bot-cron (2026-11-30)
+
+### O problema
+
+O `schedule` do GitHub e "melhor esforco" e, na pratica, descarta a maior
+parte dos eventos de um cron frequente. Medido em 29-30/11/2026:
+
+- 26 runs em 24h, de **288 agendados** (91% descartados).
+- Gaps de 48 a 89 min; media de 70 min na madrugada.
+- Corinthians x Gremio: gate abriu 23:45 UTC, run so as 00:26 -> **41 min**.
+- `workflow_dispatch` nao sofre esse throttle.
+
+### A solucao
+
+- Codigo em `worker/` (`wrangler.toml`, `src/index.js`, `README.md`).
+- Cloudflare Worker `football-bot-cron`, conta joelfetzner,
+  https://football-bot-cron.joelfetzner.workers.dev
+- Cron `*/5 * * * *`; dispara `check.yml` em `main` via workflow_dispatch.
+- Guarda: nao dispara se o ultimo run esta `queued`/`in_progress` ou
+  comecou ha menos de 180 s (evita empilhar runs).
+- Secrets no Worker: `GITHUB_PAT` (fine-grained, so o repo football-bot,
+  permissao Actions: Read and write, **expira 30/11/2027**) e `TICK_KEY`.
+- O cron do GitHub continua ativo: e o fallback se o Worker falhar.
+
+### Diagnostico
+
+- `/health` -> config (publico, nao gasta o token).
+- `/health?key=TICK_KEY` -> config + ultimo run.
+- `/tick?key=TICK_KEY` -> dispara agora.
+- `npx wrangler tail` na pasta `worker/` -> cada tick imprime `dispatch ok`
+  ou o motivo do skip.
+- `gh run list --workflow=check.yml --limit 10` -> event `workflow_dispatch`.
+
+### Se o Worker morrer
+
+Nada a fazer no codigo: o cron do GitHub assume e o bot volta ao comportamento
+antigo (entrega em ate ~1h). Para desligar de proposito:
+`npx wrangler delete` na pasta `worker/`.
+
+### Reverter por completo
+
+Tag `pre-worker-2026-11-30` (`ddc124e`), anterior ao Worker:
+
+`
+git reset --hard pre-worker-2026-11-30
+git push --force-with-lease origin main
+npx wrangler delete        # na pasta worker/
+`
+
+### Renovacao
+
+O PAT do Worker expira a **30/11/2027**. Lembrete na lista de datas do
+`jobradar/ESTADO.md` (25/11/2027). Se expirar, o Worker recebe 401 e para de
+disparar; o cron do GitHub continua a entregar, mais devagar.
