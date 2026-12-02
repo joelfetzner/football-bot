@@ -365,6 +365,24 @@ requirements.txt        PyYAML>=6.0 (só config)
 - **Workflow agendado desliga apos 60 dias sem atividade** (repo publico).
   Resolvido pelo `keepalive.yml`, que commita uma data no dia 1 de cada mes.
   Se ele falhar dois meses seguidos, reativar em GitHub > Actions.
+
+### Custo no GitHub Actions (verificado 2026-12-02)
+
+Fonte: <https://docs.github.com/en/billing/concepts/product-billing/github-actions>.
+Runners standard em repositorio **publico** sao gratuitos e **nao debitam** o
+compute incluido do plano: "free independently and does not reduce the included
+compute usage". Plano Free: $12 de compute (~2.000 min Linux a $0,006/min),
+500 MB de artifacts e 10 GB de cache por repositorio — o projeto nao usa
+artifacts nem cache (nenhum `upload-artifact` ou `cache:` nos workflows), por
+isso essas rubricas acumulam zero.
+
+Medido em 02/12: 288 runs/dia, 11-24 s cada (tipico 12 s), 25/25 verdes em
+intervalos de exatamente 5 min. Num repo privado a mesma cadencia custaria
+~$40/mes **fora** do plano (8.640 min arredondados ao minuto contra 2.000
+incluidos, 4,3x acima): o repo publico e requisito de arquitetura, nao
+preferencia. `timeout-minutes: 5` nos quatro workflows impede que um job
+travado consuma horas. Sem metodo de pagamento, o GitHub bloqueia o uso em vez
+de cobrar — o pior caso e parar, nunca faturar.
 - **Fornecedor unico** (football-data.org). Se a API mudar de plano ou o token
   expirar, o canal fica mudo. `api-football` esta previsto no codigo, mas sem
   chave (`APIFOOTBALL_KEY` ausente).
