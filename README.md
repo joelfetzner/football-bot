@@ -1,7 +1,7 @@
 # football-bot - Fases 0 a 6
 
 > Base operacional comum (datas de tokens, modelos de segredo, playbooks):
-> `D:\VS Code Projects\_base`.
+> `D:\Fetzner Projects\_base`.
 
 Bot de Telegram (fase seguinte) para publicar resultados de **Grêmio** e
 **Corinthians**, uma mensagem por jogo assim que termina.
@@ -217,3 +217,11 @@ janela nao produz commit nenhum.
 Gate do `check`: um jogo so e consultado depois de
 `kickoff + margem + grace` (120 + 15 min em `BSA`, 165 + 15 min em `CLI`).
 `--margin-min CODE=MIN` sobrepoe a margem e `--grace-min` o grace.
+
+## Nomenclatura
+
+- Nome canónico: `football-bot`
+- Pasta: `D:\Fetzner Projects\football-bot`
+- Regra: kebab-case minúsculo, sem espaços nem acentos. Ver
+  `D:\Fetzner Projects\_base\CONVENCOES.md`.
+- Registado em `_base/PROJETOS.md`.

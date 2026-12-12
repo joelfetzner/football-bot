@@ -16,7 +16,7 @@ comportamento antigo (mais lento), nao para.
 ## Deploy
 
 ```powershell
-cd "D:\VS Code Projects\football-bot\worker"
+cd "D:\Fetzner Projects\football-bot\worker"
 npx --yes wrangler deploy
 npx --yes wrangler secret put GITHUB_PAT   # fine-grained, so football-bot,
                                            # permissao Actions: Read and write

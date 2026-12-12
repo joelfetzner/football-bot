@@ -9,7 +9,7 @@
 ## 0. Como retomar
 
 ```powershell
-cd D:\VS Code Projects\football-bot
+cd D:\Fetzner Projects\football-bot
 git fetch origin; git reset --hard origin/main
 python -m pytest tests -q                    # 112 verdes, sem rede
 python app.py check                          # gate local; sem rede se nada na janela
@@ -249,7 +249,7 @@ requirements.txt        PyYAML>=6.0 (só config)
   HTTP mostram código/URL, nunca cabeçalhos.
 - **Base operacional comum.** Datas de vencimento, modelos de item do
   Bitwarden, índice de projetos e playbooks ficam em
-  `D:\VS Code Projects\_base` (privado: `joelfetzner/_base`). Antes de criar
+  `D:\Fetzner Projects\_base` (privado: `joelfetzner/_base`). Antes de criar
   ou renovar qualquer token, registar em `_base/DATAS.md` e fazer push.
 - **Free tier football-data.org.** 13 competições
   (`BSA, ELC, PL, CL, EC, FL1, BL1, SA, DED, PPL, CLI, PD, WC`), 10 pedidos/min.
